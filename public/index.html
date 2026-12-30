@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rest Until Ready</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#14171a;color:#f3f1ea;font:18px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 22px 40px;display:grid;gap:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{font-size:24px;margin:0}h2{font-size:30px;line-height:1.2;margin:0 0 12px}
+.tag{padding:4px 10px;border-radius:4px;font-weight:600;font-size:15px;background:#2b3237;color:#d8dcdb}.tag.on{background:#e5484d;color:#fff}.tag.sim{background:#f2c14e;color:#14171a}
+.tags{display:flex;gap:8px}
+.card{background:#1e2327;border-radius:10px;padding:30px 28px}.card p,.card li{max-width:62ch}.card ul{padding-left:22px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:center;border-bottom:10px solid #59636b}
+.stage.rest{border-color:#f2c14e}.stage.ready{border-color:#5fd38d}.stage.limit{border-color:#e08a4a}
+.view{aspect-ratio:16/9;background:#101315;border-radius:6px;display:grid;place-items:center;color:#98a1a4;overflow:hidden;text-align:center;font-size:16px;padding:0}
+.view canvas{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#state{font-size:clamp(32px,6vw,58px);font-weight:700;line-height:1.1}#time{font-size:clamp(60px,12vw,120px);font-weight:300;line-height:1.1;font-variant-numeric:tabular-nums}
+#why{min-height:76px;font-size:26px;line-height:1.35;color:#dfe3e2;margin:6px 0 18px}
+button{font:inherit;font-weight:700;padding:14px 26px;border:0;border-radius:6px;background:#f3f1ea;color:#14171a;cursor:pointer}button:hover{background:#fff}button:disabled{opacity:.45;cursor:default}
+button.alt{background:none;color:#f3f1ea;box-shadow:inset 0 0 0 2px #59636b}button.alt:hover{box-shadow:inset 0 0 0 2px #f3f1ea}button:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
+:is(#usualrow,#typerow){display:flex;align-items:center;gap:12px;margin:0 0 18px}select{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:#2b3237;color:#f3f1ea}select:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.nums div{border-top:2px solid #3a4248;padding-top:10px}.nums b{font-size:34px;font-variant-numeric:tabular-nums}.nums span,footer,th{color:#aeb6b8;font-size:15px}.nums span{display:block}
+#problem{background:#4a2225;border-radius:6px;padding:14px 18px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #333a3f}th{font-weight:500}
+#faceopt{display:flex;gap:12px;align-items:flex-start;margin:0 0 20px;max-width:62ch}#faceopt input{width:24px;height:24px;margin:2px 0 0;flex:none;accent-color:#f2c14e}#f{display:block;font-size:26px;line-height:1.5}
+@media(max-width:720px){.nums{grid-template-columns:1fr 1fr}.stage{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<header><h1>Rest Until Ready</h1><div class="tags"><span class="tag sim" id="sim" hidden>Simulated signal</span><span class="tag" id="cam">Camera off</span></div></header>
+<div id="problem" role="alert" hidden></div>
+
+<section class="card" id="consent">
+<h2>Before the camera turns on</h2>
+<ul>
+<li>The camera works only while you find your calm level and while you rest. It is off during sets.</li>
+<li>Video is processed on this computer. <span id="notsaved">This app does not save video, breathing or pulse, and does not send them over the internet.</span></li>
+<li id="rec" hidden><b>Recording is on.</b> The numbers of each measurement are saved to a file on this computer. No picture.</li>
+<li>The measuring library (Presage SmartSpectra) contacts its server to check the API key. Its usage statistics are turned off here.</li>
+<li>Your set log exists only on this page. Clear it with one button, or close the page.</li>
+<li>Only measure yourself, or someone next to you who has agreed.</li>
+</ul>
+<p>This is not a medical device. It cannot tell you whether exercise is safe for you.</p>
+<label id="faceopt"><input type="checkbox" id="face"><span>Also read my face. The app shows what my expression looks like and stops reading my breathing while I talk. It does not guess feelings or health, and does not keep this.</span></label>
+<div class="row"><button id="agree">I agree, continue</button></div>
+</section>
+
+<section class="card stage" id="stage" hidden>
+<div class="view"><canvas id="pic" hidden></canvas><span id="nopic">Camera off</span></div>
+<div><div id="state" role="status"></div><div id="time"></div><p id="why"></p><div id="usualrow" hidden><label for="usual">My usual rest</label><select id="usual"><option value="60">1:00</option><option value="90" selected>1:30</option><option value="120">2:00</option><option value="150">2:30</option><option value="180">3:00</option><option value="240">4:00</option><option value="300">5:00</option></select></div><div id="typerow" hidden><label for="type">This set is</label><select id="type"><option value="lighter">6 reps or more</option><option value="heavy">Heavy, 5 reps or fewer</option></select></div><div class="row"><button id="go"></button><button id="skip" class="alt" hidden>Skip rest</button></div></div>
+</section>
+
+<section class="nums" id="nums" hidden>
+<div><b id="b">–</b><span>breaths per minute</span><span id="bg"></span></div>
+<div><b id="p">–</b><span>pulse, beats per minute</span><span id="pg"></span></div>
+<div><b id="n">–</b><span>breaths in / out</span><span id="ng">counted during rest</span></div>
+<div id="facebox"><b id="f">–</b><span>face looks</span><span id="fg"></span></div>
+</section>
+<table id="table" hidden><thead><tr><th>Set</th><th>Rest</th><th>Against usual rest</th><th>Peak breathing (per minute)</th><th>Breaths in / out</th><th>Ended by</th></tr></thead><tbody id="log"></tbody></table>
+<div class="row"><button id="clear" class="alt" hidden>Clear log</button></div>
+<footer>For general wellness only. Stop and get help if you feel unwell.</footer>
+</main>
+<script type="module">
+import { Rest, Signals, Picture, RULES, SETS, goals, againstUsual } from "./rest.mjs";
+import { Breaths } from "./breaths.mjs";
+import { Face } from "./face.mjs";
+const $ = (i) => document.getElementById(i), fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const CALM_MIN = 40, CALM_MAX = 150;
+let mode = "consent", set = 1, t0 = 0, timer, rest, calm, goal, hint = "", tab = null, demo = false, changed = 0, look = 0, breaths = new Breaths(), face = new Face(), picture = new Picture();
+const clock = () => performance.now() / 1000, now = () => (performance.now() - t0) / 1000, measuring = () => mode === "calm" || mode === "rest";
+const problem = (text) => { $("problem").textContent = text; $("problem").hidden = !text; };
+async function post(path) {
+  if (!tab) throw new Error("No connection to the app. Wait a moment or restart it.");
+  const r = await fetch(path, { method: "POST", headers: { "x-tab": tab } });
+  if (!r.ok) throw new Error((await r.text()) || "The app could not do that. Reload the page and try again.");
+}
+function camera(text, on = false) { $("cam").textContent = demo && text !== "Camera off" ? "Simulation running" : text; $("cam").className = "tag" + (on && !demo ? " on" : ""); }
+function hidePicture() { look++; const c = $("pic"); c.getContext("2d").clearRect(0, 0, c.width, c.height); c.hidden = true; $("nopic").hidden = false; $("nopic").textContent = "Camera off"; }
+function numbers() {
+  const s = mode === "calm" ? calm : mode === "rest" ? rest.signals : null; if (!s) return;
+  for (const [id, kind] of [["b", "breathing"], ["p", "pulse"]]) { const v = s.now(kind, now()); $(id).textContent = v == null ? "–" : Math.round(v); }
+  if (mode === "rest" && breaths.since != null) { $("n").textContent = `${breaths.ins} / ${breaths.outs}`; $("ng").textContent = breaths.partial ? "part of this rest could not be read" : "since the rest began"; }
+  $("f").textContent = face.look(now()) ?? "–"; $("fg").textContent = face.talking(now()) ? "talking, reading paused" : "";
+}
+// Talking and a bad picture both make breathing unreadable, so nothing measured then may count.
+function quality() {
+  const talking = face.talking(now()), ok = !picture.bad(clock()) && !talking, s = mode === "calm" ? calm : mode === "rest" ? rest : null;
+  if (s && s.usable !== ok) { s.usable = ok; s.quality(ok); }
+  if (s && talking) (s.signals ?? s).block(face.lastTalk + RULES.average + 1);
+  if (mode === "rest") rest.paused = !picture.ok;
+  if (!ok) breaths.lose(); return ok && picture.ok; // during a short flicker nothing is added and nothing is lost
+}
+function clearReadings() { hint = ""; picture = new Picture(); $("ng").textContent = "shown after about 30 seconds"; breaths = new Breaths(); face = new Face(); $("n").textContent = $("f").textContent = "–"; $("fg").textContent = ""; }
+const start = (kind) => post(`/start-${kind}${$("face").checked ? "?face=1" : ""}`);
+function show(m, { state, time = "", why = "", go, cls = "", skip = "" }) {
+  mode = m; changed = performance.now(); $("stage").className = "card stage " + cls; $("state").textContent = state; $("time").textContent = time; $("why").textContent = why;
+  $("go").hidden = !go; $("go").textContent = go ?? ""; $("skip").hidden = !skip; $("skip").textContent = skip; $("usualrow").hidden = m !== "calm-idle"; $("typerow").hidden = m !== "work";
+}
+function stopCamera() { clearInterval(timer); hidePicture(); camera("Camera stopping"); post("/stop").catch((e) => problem(e.message)); }
+const SETUP = "Do this before your warm-up, after sitting for two minutes. Put the laptop on something steady, face and upper chest in view, light in front of you. A plain, light top works best, not black or striped. Stay quiet and breathe normally for one to two minutes.";
+const showCalm = (why = SETUP) =>
+  show("calm-idle", { state: "Find your calm level", why, go: "Start measuring" });
+const showWork = () => show("work", { state: `Set ${set}`, why: "Do your set. Press the button the moment you finish, then sit in the same place, quiet and still.", go: "Finish set" });
+
+const events = new EventSource("/events");
+const on = (type, f) => events.addEventListener(type, (e) => f(JSON.parse(e.data)));
+on("hello", (d) => { tab = d.tab; demo = d.demo; $("rec").hidden = !d.record; $("notsaved").textContent = d.record ? "This app does not save video and does not send it over the internet." : "This app does not save video, breathing or pulse, and does not send them over the internet."; $("sim").hidden = !demo; camera("Camera off"); problem(""); });
+on("status", ({ running }) => { if (!running) { if (!measuring()) camera("Camera off"); } else if (measuring()) { camera("Camera on", true); preview(); } });
+on("hint", (h) => { hint = h.text; picture.set(h.ok, clock()); quality(); });
+on("face", (d) => { if (measuring()) { face.add(d, now()); quality(); } });
+on("trace", (list) => { if (mode === "rest" && quality()) for (const p of list) breaths.add(p, p.at); });
+on("reading", (r) => { if (!measuring() || !quality()) return; if (mode === "calm") calm.add(r, now()); else if (mode === "rest") rest.add(r, now()); });
+// Nothing measured before a failure may end the rest as Ready.
+function fail(text) { problem(text); clearInterval(timer); hidePicture(); camera("Camera off"); if (mode === "calm") showCalm("The measurement stopped. Try again."); else if (mode === "rest") endRest({ state: "limit", reason: "problem" }); $("b").textContent = $("p").textContent = $("f").textContent = "–"; $("fg").textContent = ""; }
+on("problem", (d) => fail(d.text));
+events.onerror = () => { tab = null; fail("The connection to the app was lost. The camera is switched off when this happens. Restart the app if this message stays."); };
+addEventListener("pagehide", () => events.close());
+addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+async function preview() {
+  const mine = ++look, c = $("pic"), x = c.getContext("2d");
+  while (mine === look && measuring()) {
+    try {
+      const r = await fetch("/frame", { headers: { "x-tab": tab } }), data = r.status === 200 ? await r.arrayBuffer() : null;
+      if (mine !== look) return;
+      if (data) { const w = +r.headers.get("x-width"), h = +r.headers.get("x-height"); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } x.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0); c.hidden = false; $("nopic").hidden = true; }
+      else $("nopic").textContent = demo ? "No picture in the simulation" : "Waiting for the picture";
+    } catch { return; }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+async function startCalm() {
+  const mine = (calm = new Signals()); clearReadings(); show("calm", { state: "Sit still", time: "0:00", why: "Starting the camera.", skip: "Stop camera" }); camera("Camera starting"); t0 = performance.now();
+  await start("calm"); if (mode !== "calm" || calm !== mine) return; t0 = performance.now();
+  timer = setInterval(() => {
+    quality(); const t = now(), level = calm.calm(t); numbers(); $("time").textContent = fmt(t); $("why").textContent = talkHint(calm) || hint || (level.settling ? "Your breathing is still settling. Keep sitting still." : calm.now("breathing", t) == null ? "The first breathing number takes about 30 seconds." : "Good. Checking that your breathing stays level.");
+    if (t >= CALM_MIN && level.breathing != null) {
+      goal = goals(level); $("bg").textContent = `calm ${Math.round(level.breathing)}, ready at ${goal.breathing} or lower`;
+      $("pg").textContent = goal.pulse == null ? "not used, no steady reading" : `calm ${Math.round(level.pulse)}, ready at ${goal.pulse} or lower`; showWork(); stopCamera();
+    } else if (t >= CALM_MAX) { showCalm(level.settling ? "Your breathing has not levelled off yet. Sit for two more minutes and try again." : "No steady breathing reading yet. Add light in front of you, wear a plain, light top, keep your chest in view and the laptop still, then try again."); stopCamera(); }
+  }, 250);
+}
+const talkHint = (s) => {
+  if (face.talking(now())) return "Talking hides your breathing. Stay quiet for a moment.";
+  const left = Math.ceil(s.blocked - now()); return left > 0 ? `You talked. The breathing number is back in ${left} s.` : "";
+};
+const settledEarly = (c, t) => c.reason === "holding" && rest.rules.min > RULES.min && t < rest.rules.min ? `Breathing has settled. Giving your muscles until ${fmt(rest.rules.min)}.` : "";
+const WHY = { "no-signal": "Stay quiet and still. Waiting for a steady breathing reading.", "no-pulse": "Waiting for a steady pulse reading.", holding: "Nearly there. Holding steady.", "breathing-high": "Still breathing faster than your goal.", "pulse-high": "Breathing is at your goal. Pulse is still above it." };
+function startRest() {
+  const mine = (rest = new Rest(goal, { ...RULES, ...SETS[$("type").value] })); clearReadings(); show("rest", { state: "Rest", time: "0:00", why: "Sit facing the camera.", cls: "rest", skip: "End rest" }); camera("Camera starting"); t0 = performance.now();
+  start("rest").catch((e) => { if (rest === mine && mode === "rest") fail(e.message); });
+  timer = setInterval(() => { quality(); const t = now(), c = rest.check(t); numbers(); $("time").textContent = fmt(t); $("why").textContent = talkHint(rest.signals) || hint || settledEarly(c, t) || WHY[c.reason]; if (c.state !== "wait") endRest(c); }, 250);
+}
+const END = { settled: ["Ready", "Breathing and pulse are back near your calm level.", "settled"], "not-settled": ["Rest limit reached", "Your readings did not reach your goal in time. You decide.", "time limit"], "no-signal": ["Rest limit reached", "There was no steady breathing reading. You decide.", "no reading"], "no-pulse": ["Rest limit reached", "Breathing was at your goal, but there was no steady pulse reading. You decide.", "no pulse reading"], problem: ["Signal lost", "The measurement stopped. You decide when to start.", "stopped"], skipped: ["Next set", "You ended this rest yourself.", "skipped"] };
+function endRest(c) {
+  if (mode !== "rest") return;
+  const t = Math.floor(now()), [state, text, label] = END[c.reason], settled = c.reason === "settled", only = settled && goal.pulse == null;
+  const usual = +$("usual").value, diff = settled ? againstUsual(t, usual) : "–", r = $("log").insertRow(0);
+  [set, fmt(t), diff, rest.peak.breathing ? Math.round(rest.peak.breathing) : "–", breaths.since == null ? "–" : `${breaths.ins} / ${breaths.outs}${breaths.partial ? " (part)" : ""}`, only ? "breathing only" : label].forEach((x) => (r.insertCell().textContent = x)); $("table").hidden = $("clear").hidden = false;
+  const why = !settled ? text : `${only ? "Breathing is back near your calm level. Pulse was not available." : text} ${diff === "about the same" ? "About the same as" : diff + " than"} your usual ${fmt(usual)}.`;
+  set++; show("ready", { state, time: fmt(t), why, go: `Start set ${set}`, cls: settled ? "ready" : "limit" });
+  if (c.reason !== "problem") stopCamera(); if (settled) beep();
+}
+let audio; const beep = () => { try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.15, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.6); o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.6); } catch {} };
+$("agree").onclick = () => { $("facebox").hidden = !$("face").checked; $("consent").hidden = true; $("stage").hidden = $("nums").hidden = false; showCalm(); };
+// A button that has just changed its meaning ignores the second half of a double click.
+const fresh = () => performance.now() - changed < 600;
+$("skip").onclick = () => { if (fresh()) return; if (mode === "rest") endRest({ state: "limit", reason: "skipped" }); else if (mode === "calm") { showCalm(); stopCamera(); } };
+$("clear").onclick = () => { $("log").textContent = ""; $("table").hidden = $("clear").hidden = true; };
+$("go").onclick = () => {
+  if (fresh()) return; problem(""); try { audio ??= new AudioContext(); } catch {}
+  if (mode === "calm-idle") startCalm().catch((e) => fail(e.message)); else if (mode === "work") startRest(); else if (mode === "ready") showWork();
+};
+for (const b of document.querySelectorAll("button")) b.onkeydown = (e) => { if (e.repeat) e.preventDefault(); };
+</script></body></html>

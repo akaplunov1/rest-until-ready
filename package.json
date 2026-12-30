@@ -1,0 +1,10 @@
+{
+  "name": "rest-until-ready",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A rest timer for strength training that tells you when your breathing and pulse have settled.",
+  "scripts": { "start": "node server.mjs", "demo": "node server.mjs --demo", "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=20.12" },
+  "dependencies": { "@smartspectra/node-sdk": "3.5.0" }
+}
